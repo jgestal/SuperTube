@@ -50,5 +50,8 @@ class PlayerUiState {
 
     val suggestions = FeedState()
 
+    /** Play on TV: kept here because the controls overlay that shows the button hides by itself */
+    val tvCast = TvCastState()
+
     fun buttonState(id: Int): Int = buttonStates[id] ?: PlayerUI.BUTTON_OFF
 }

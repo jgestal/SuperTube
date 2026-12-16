@@ -157,6 +157,9 @@ private fun PlayerArea(
         }
 
         GestureFeedbackOverlay(feedback)
+
+        // Outside the overlay: the code dialog and a send in progress stay when the controls hide
+        TvCastHost(state, presenter, engine)
     } }
 }
 
