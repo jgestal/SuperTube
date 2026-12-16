@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,11 @@ internal fun TvCastButton(state: PlayerUiState, presenter: PlaybackPresenter, en
     var screen by remember { mutableStateOf(sender.screen) }
     var showPairing by remember { mutableStateOf(false) }
     var isSending by remember { mutableStateOf(false) }
+
+    // Token ready before the first tap, so that sending is a single request
+    LaunchedEffect(screen) {
+        if (screen != null) withContext(Dispatchers.IO) { sender.warmUp() }
+    }
 
     fun send() {
         val video = state.video ?: return

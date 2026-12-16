@@ -12,8 +12,9 @@ import java.util.UUID
  * Sends videos to a TV over the YouTube Lounge protocol, the one the YouTube app uses for "Link with TV code".
  * SuperTube TV and SmartTube receive it in *Settings › Remote control*.
  *
- * The TV is paired once with the code it shows. Only its screen id is stored: a fresh lounge token is asked for
- * every time a video is sent. Network calls are blocking, so call them off the main thread.
+ * The TV is paired once with the code it shows. Its screen id is stored, and its lounge token is kept for as long as
+ * YouTube says a sender may keep it, so a send is usually one request. Network calls are blocking, so call them off
+ * the main thread.
  */
 class LoungeSender private constructor(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("supertube_lounge", Context.MODE_PRIVATE)
@@ -40,19 +41,41 @@ class LoungeSender private constructor(context: Context) {
         val screen = json.getJSONObject("screen")
         val result = Screen(screen.getString("screenId"), screen.optString("name").ifBlank { "TV" })
         prefs.edit().putString(KEY_SCREEN_ID, result.id).putString(KEY_SCREEN_NAME, result.name).apply()
+        screen.optString("loungeToken").takeIf { it.isNotEmpty() }?.let { token ->
+            prefs.edit()
+                .putString(KEY_TOKEN, token)
+                .putString(KEY_TOKEN_SCREEN, result.id)
+                .putLong(KEY_TOKEN_EXPIRY, System.currentTimeMillis() + TOKEN_FALLBACK_MS)
+                .apply()
+        }
         return result
     }
 
     fun unpair() {
         prefs.edit().remove(KEY_SCREEN_ID).remove(KEY_SCREEN_NAME).apply()
+        forgetToken()
     }
 
-    /** Asks the paired TV to play [videoId] from [positionSec]. */
+    /** Asks the paired TV to play [videoId] from [positionSec]. Tries once more with a fresh token if it fails. */
     @Throws(IOException::class)
     fun play(videoId: String, positionSec: Long, playlistId: String? = null) {
         val screen = screen ?: throw IOException("No TV linked")
-        val token = loungeToken(screen.id)
+        try {
+            play(loungeToken(screen.id), videoId, positionSec, playlistId)
+        } catch (e: IOException) {
+            if (e is TvNotLinkedException) throw e
+            forgetToken()
+            play(loungeToken(screen.id), videoId, positionSec, playlistId)
+        }
+    }
 
+    /** Gets the lounge token ahead of time, so that the first send is a single request. Blocking. */
+    fun warmUp() {
+        val screen = screen ?: return
+        runCatching { loungeToken(screen.id) }
+    }
+
+    private fun play(token: String, videoId: String, positionSec: Long, playlistId: String?) {
         val bindParams = mapOf(
             "device" to "REMOTE_CONTROL",
             "mdx-version" to "3",
@@ -66,12 +89,8 @@ class LoungeSender private constructor(context: Context) {
             "CVER" to "1",
             "zx" to "xxxxxxxxxxxx",
             "t" to "1",
+            "RID" to "1",
         )
-
-        // Open a remote session: the answer carries the session ids ("c" and "S")
-        val session = parseChunks(post("$BASE/bc/bind?" + encode(bindParams + ("RID" to "1")), mapOf("count" to "0")))
-        val sid = session["c"] ?: throw IOException("The TV didn't open a session")
-        val gsessionid = session["S"] ?: throw IOException("The TV didn't open a session")
 
         val command = mutableMapOf(
             "count" to "1",
@@ -84,15 +103,39 @@ class LoungeSender private constructor(context: Context) {
         )
         if (!playlistId.isNullOrEmpty()) command["req0_listId"] = playlistId
 
-        post("$BASE/bc/bind?" + encode(bindParams + mapOf("RID" to "2", "SID" to sid, "gsessionid" to gsessionid)), command)
+        // One request: the session is opened with the command in it. The answer carries the session ids.
+        val session = parseChunks(post("$BASE/bc/bind?" + encode(bindParams), command))
+        if (session["c"] == null) throw IOException("The TV didn't open a session")
     }
 
+    /** The lounge token of the TV, from the cache while it's fresh. */
     private fun loungeToken(screenId: String): String {
+        val cached = prefs.getString(KEY_TOKEN, null)
+        if (cached != null && prefs.getString(KEY_TOKEN_SCREEN, null) == screenId &&
+            System.currentTimeMillis() < prefs.getLong(KEY_TOKEN_EXPIRY, 0)) {
+            return cached
+        }
+
         val json = JSONObject(post("$BASE/pairing/get_lounge_token_batch", mapOf("screen_ids" to screenId)))
         val screens = json.optJSONArray("screens")
-        if (screens == null || screens.length() == 0) throw IOException("The TV is no longer linked")
-        return screens.getJSONObject(0).getString("loungeToken")
+        if (screens == null || screens.length() == 0) throw TvNotLinkedException()
+        val info = screens.getJSONObject(0)
+        val token = info.getString("loungeToken")
+        // remoteRefreshIntervalMs is how long a sender should keep it (about a day); the token lives two weeks
+        val validMs = info.optLong("remoteRefreshIntervalMs", TOKEN_FALLBACK_MS).coerceIn(60_000, TOKEN_FALLBACK_MS * 24)
+        prefs.edit()
+            .putString(KEY_TOKEN, token)
+            .putString(KEY_TOKEN_SCREEN, screenId)
+            .putLong(KEY_TOKEN_EXPIRY, System.currentTimeMillis() + validMs)
+            .apply()
+        return token
     }
+
+    private fun forgetToken() {
+        prefs.edit().remove(KEY_TOKEN).remove(KEY_TOKEN_SCREEN).remove(KEY_TOKEN_EXPIRY).apply()
+    }
+
+    private class TvNotLinkedException : IOException("The TV is no longer linked")
 
     private fun post(url: String, form: Map<String, String>): String {
         val connection = URL(url).openConnection() as HttpURLConnection
@@ -107,9 +150,11 @@ class LoungeSender private constructor(context: Context) {
             if (code !in 200..299) {
                 throw IOException(if (code == 404 && url.contains("get_screen")) "Wrong or expired TV code" else "HTTP $code")
             }
+            // Read to the end and don't disconnect: the connection goes back to the pool for the next request
             return connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
+        } catch (e: IOException) {
             connection.disconnect()
+            throw e
         }
     }
 
@@ -119,6 +164,10 @@ class LoungeSender private constructor(context: Context) {
         private const val KEY_SCREEN_ID = "screen_id"
         private const val KEY_SCREEN_NAME = "screen_name"
         private const val KEY_DEVICE_ID = "device_id"
+        private const val KEY_TOKEN = "lounge_token"
+        private const val KEY_TOKEN_SCREEN = "lounge_token_screen"
+        private const val KEY_TOKEN_EXPIRY = "lounge_token_expiry"
+        private const val TOKEN_FALLBACK_MS = 60 * 60 * 1000L
 
         @Volatile
         private var sInstance: LoungeSender? = null
