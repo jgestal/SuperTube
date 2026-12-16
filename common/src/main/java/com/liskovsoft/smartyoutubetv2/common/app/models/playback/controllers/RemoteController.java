@@ -29,7 +29,8 @@ import java.util.Locale;
 
 public class RemoteController extends BasePlayerController implements OnDataChange {
     private static final String TAG = RemoteController.class.getSimpleName();
-    private static final long APP_INIT_DELAY_MS = 10_000;
+    // Short: the TV must be ready for the phone soon after it starts. Listening runs on its own thread.
+    private static final long APP_INIT_DELAY_MS = 3_000;
     private final Runnable mStartListeningInt = this::startListeningInt;
     private final RemoteControlService mRemoteControlService;
     private final RemoteControlData mRemoteControlData;
