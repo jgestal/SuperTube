@@ -2,6 +2,17 @@
 
 All notable changes to SuperTube. Versions follow the [GitHub releases](https://github.com/jgestal/SuperTube/releases).
 
+## 1.5.6 — 2027-01-01
+
+### Fixed
+- Phone: the loading spinner sometimes stayed over a video that was already playing.
+- Phone: opening a YouTube link while the player was in front sent SuperTube to the background, with the video still
+  playing. The video of the link now opens in the player. With a link to a channel, the current video goes on in the
+  mini player instead of stopping.
+- Phone: on a new install, closing the app within its first seconds lost the phone settings for good: leaving the app
+  stopped the video instead of showing it in picture-in-picture. If it already happens to you, choose
+  picture-in-picture again as the background playback mode in the settings.
+
 ## 1.5.5 — 2026-11-19
 
 ### Fixed

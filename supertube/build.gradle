@@ -35,8 +35,8 @@ android {
         applicationId "es.gestal.supertube"
         minSdkVersion 26
         targetSdkVersion project.properties.compileSdkVersion
-        versionCode 17
-        versionName "1.5.5"
+        versionCode 18
+        versionName "1.5.6"
         multiDexEnabled = true
         vectorDrawables.useSupportLibrary = true
 
