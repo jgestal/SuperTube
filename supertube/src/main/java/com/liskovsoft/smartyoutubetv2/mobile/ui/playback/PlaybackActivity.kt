@@ -1,5 +1,6 @@
 package com.liskovsoft.smartyoutubetv2.mobile.ui.playback
 
+import android.app.ActivityManager
 import android.app.PictureInPictureParams
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
@@ -46,6 +47,7 @@ import com.liskovsoft.smartyoutubetv2.mobile.playback.PlaybackCommands
 import com.liskovsoft.smartyoutubetv2.mobile.playback.PlaybackMediaSession
 import com.liskovsoft.smartyoutubetv2.mobile.ui.base.ScreenActivity
 import com.liskovsoft.smartyoutubetv2.mobile.ui.components.NavButtonsSafeArea
+import com.liskovsoft.smartyoutubetv2.mobile.ui.splash.SplashActivity
 import com.liskovsoft.smartyoutubetv2.mobile.ui.theme.SuperTubeTheme
 import java.io.InputStream
 
@@ -347,6 +349,12 @@ class PlaybackActivity : ScreenActivity(), PlaybackView {
             return
         }
 
+        if (isCoveredByLink()) {
+            // Keep playing (mini player) in case the link opens a channel or a search instead of a video
+            if (playerData.backgroundMode != PlayerData.BACKGROUND_MODE_DEFAULT) blockEngine(true)
+            return
+        }
+
         when (playerData.backgroundMode) {
             PlayerData.BACKGROUND_MODE_PIP -> {
                 enterPipMode()
@@ -360,6 +368,19 @@ class PlaybackActivity : ScreenActivity(), PlaybackView {
                 viewManager.blockTop(this)
             }
         }
+    }
+
+    /**
+     * A YouTube link opened with the player in front: our own (invisible) SplashActivity covers it for a moment, the
+     * user isn't leaving the app. Entering PIP here and coming back before its animation ends made Android send the
+     * player to the background, still playing. The task of the link already exists when the player is told to leave.
+     */
+    private fun isCoveredByLink(): Boolean = try {
+        getSystemService(ActivityManager::class.java).appTasks.any {
+            it.taskInfo.topActivity?.className == SplashActivity::class.java.name
+        }
+    } catch (e: RuntimeException) {
+        false // the task is gone
     }
 
     private fun enterPipMode() {
