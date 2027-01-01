@@ -155,6 +155,10 @@ class MobilePrefs private constructor(context: Context) {
             // One tap "Add to / Remove from Watch later" in the long press menu (on TV it's buried in "Add to playlist")
             mainUIData.setMenuItemEnabled(MainUIData.MENU_ITEM_ADD_TO_WATCH_LATER)
         }
+        // The shared settings are saved 10 s after a change: if the app is closed before, they'd be lost for good because
+        // the defaults don't run again (e.g. Home stopped the video instead of going to picture-in-picture)
+        playerData.persistNow()
+        mainUIData.persistNow()
         prefs.edit().putInt(KEY_DEFAULTS_VERSION, DEFAULTS_VERSION).apply()
     }
 
