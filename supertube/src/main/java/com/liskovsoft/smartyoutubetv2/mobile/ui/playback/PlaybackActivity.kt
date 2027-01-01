@@ -14,6 +14,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.exoplayer2.DefaultRenderersFactory
 import com.google.android.exoplayer2.PlaybackParameters
+import com.google.android.exoplayer2.Player
 import com.google.android.exoplayer2.SimpleExoPlayer
 import com.google.android.exoplayer2.trackselection.AdaptiveTrackSelection
 import com.google.android.exoplayer2.trackselection.DefaultTrackSelector
@@ -600,9 +601,7 @@ class PlaybackActivity : ScreenActivity(), PlaybackView {
     override fun setTitle(title: String?) { state.title = title }
 
     override fun showProgressBar(show: Boolean) {
-        // Hiding is always allowed. Showing is skipped while the engine reports its own buffering state.
-        if (show && controller.isBuffering) return
-        state.isProgressShown = show
+        state.showProgress(show, player?.playbackState ?: Player.STATE_IDLE)
     }
 
     override fun setSeekBarSegments(segments: MutableList<SeekBarSegment>?) { state.segments = segments?.toList() ?: emptyList() }
@@ -614,8 +613,7 @@ class PlaybackActivity : ScreenActivity(), PlaybackView {
         val p = player
         state.isPlaying = controller.isPlaying
         // NOTE: player.isLoading() is true while prefetching ahead during normal playback. Only real buffering stalls count.
-        // Paused + buffering (e.g. after a seek while paused) keeps the play button available
-        state.isBuffering = controller.isBuffering && controller.playWhenReady
+        state.onEngineState(p?.playbackState ?: Player.STATE_IDLE, controller.playWhenReady)
         state.positionMs = controller.positionMs.coerceAtLeast(0)
         state.durationMs = durationMs.coerceAtLeast(0)
         state.bufferedMs = p?.bufferedPosition ?: 0

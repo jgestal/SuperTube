@@ -148,7 +148,7 @@ private fun PlayerArea(
         // Tap, double tap, long press and vertical swipes (see PlayerGestures.kt)
         Box(Modifier.fillMaxSize().then(gestures))
 
-        if (state.isBuffering || state.isProgressShown) {
+        if (state.isSpinnerShown) {
             CircularProgressIndicator(Modifier.align(Alignment.Center).size(48.dp), color = Color.White)
         }
 

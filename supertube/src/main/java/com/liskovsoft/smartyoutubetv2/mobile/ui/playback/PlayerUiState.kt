@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.google.android.exoplayer2.Player
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.manager.PlayerUI
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.ChatReceiver
@@ -49,6 +50,27 @@ class PlayerUiState {
     var revision by mutableIntStateOf(0)
 
     val suggestions = FeedState()
+
+    /** The spinner over the video */
+    val isSpinnerShown: Boolean get() = isBuffering || isProgressShown
+
+    /**
+     * The shared logic asks for the spinner when it starts loading a video or more suggestions. It only makes sense
+     * while the engine has no media: after that the engine reports its own buffering (see [onEngineState]).
+     */
+    fun showProgress(show: Boolean, playbackState: Int) {
+        isProgressShown = show && playbackState == Player.STATE_IDLE
+    }
+
+    /**
+     * The shared logic doesn't turn the spinner off when the playback starts (on TV the Leanback adapter does it):
+     * without this it stayed over the playing video.
+     */
+    fun onEngineState(playbackState: Int, playWhenReady: Boolean) {
+        // Paused + buffering (e.g. after a seek while paused) keeps the play button available
+        isBuffering = playbackState == Player.STATE_BUFFERING && playWhenReady
+        if (playbackState == Player.STATE_READY || playbackState == Player.STATE_ENDED) isProgressShown = false
+    }
 
     fun buttonState(id: Int): Int = buttonStates[id] ?: PlayerUI.BUTTON_OFF
 }
