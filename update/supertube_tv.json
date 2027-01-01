@@ -1,22 +1,24 @@
 {
   "package": {
     "downloadUrlList_armeabi-v7a": [
-      "https://github.com/jgestal/SuperTube/releases/download/v1.5.5/SuperTubeTV_stable_1.5.5_armeabi-v7a.apk"
+      "https://github.com/jgestal/SuperTube/releases/download/v1.5.6/SuperTubeTV_stable_1.5.6_armeabi-v7a.apk"
     ],
     "downloadUrlList_arm64-v8a": [
-      "https://github.com/jgestal/SuperTube/releases/download/v1.5.5/SuperTubeTV_stable_1.5.5_arm64-v8a.apk"
+      "https://github.com/jgestal/SuperTube/releases/download/v1.5.6/SuperTubeTV_stable_1.5.6_arm64-v8a.apk"
     ],
     "downloadUrlList_x86": [
-      "https://github.com/jgestal/SuperTube/releases/download/v1.5.5/SuperTubeTV_stable_1.5.5_x86.apk"
+      "https://github.com/jgestal/SuperTube/releases/download/v1.5.6/SuperTubeTV_stable_1.5.6_x86.apk"
     ],
     "downloadUrlList": [
-      "https://github.com/jgestal/SuperTube/releases/download/v1.5.5/SuperTubeTV_stable_1.5.5_universal.apk"
+      "https://github.com/jgestal/SuperTube/releases/download/v1.5.6/SuperTubeTV_stable_1.5.6_universal.apk"
     ]
   },
-  "1.5.5": {
-    "versionCode": 2466,
+  "1.5.6": {
+    "versionCode": 2467,
     "changelog": [
-      "Phone: with the three Android navigation buttons, videos and lists were drawn under the buttons and showed through them. The screens now stop above the buttons, which get a solid bar. Gesture navigation is unchanged."
+      "Phone: the loading spinner sometimes stayed over a video that was already playing.",
+      "Phone: opening a YouTube link while the player was in front sent SuperTube to the background, with the video still playing. The video of the link now opens in the player. With a link to a channel, the current video goes on in the mini player instead of stopping.",
+      "Phone: on a new install, closing the app within its first seconds lost the phone settings for good: leaving the app stopped the video instead of showing it in picture-in-picture. If it already happens to you, choose picture-in-picture again as the background playback mode in the settings."
     ]
   }
 }
